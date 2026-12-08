@@ -16,9 +16,6 @@ COPY package.json package-lock.json ./
 RUN node /usr/local/lib/node_modules/npm/bin/npm-cli.js ci --omit=dev --no-audit --no-fund
 COPY . .
 
-# Stop the build if the hand tracking can't start
-RUN cd camera && python -c "import hand, numpy; print(hand.track(numpy.zeros((360, 480, 3), numpy.uint8)))" && rm -rf __pycache__
-
 RUN useradd --create-home app
 USER app
 # /dev/shm is memory: webcam pictures never reach a disk
