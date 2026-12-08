@@ -1,0 +1,71 @@
+<dialog id="dlg-about" class="card dlg">
+  <h2 class="title ink">About the project</h2>
+  <p>Air Scribble is a drawing and guessing party game with a twist: the artist can draw in the air, with a fingertip tracked by the webcam. A mouse, pen or touch screen works too.</p>
+  <p>It is the Human-Computer Interaction project of Team 11 at MIU:</p>
+  <ul><li>Zeiad Ahmed Mohammed Abogebba</li><li>Farah Ahmed Abdelsamea</li><li>Farah Ahmed ElSayed</li></ul>
+  <form method="dialog"><button class="btn small">Got it</button></form>
+</dialog>
+
+<dialog id="dlg-tracking" class="card dlg">
+  <h2 class="title ink">How tracking works</h2>
+  <p>OpenCV reads your webcam and MediaPipe finds 21 points on your hand. The tip of your index finger is the brush, and the fingers you hold up are the gesture.</p>
+  <form method="dialog"><button class="btn small">Got it</button></form>
+</dialog>
+
+<dialog id="dlg-privacy" class="card dlg">
+  <h2 class="title ink">Privacy</h2>
+  <p>There are no accounts. Your nickname, guesses and drawings are only kept while the room is open, and they disappear when the last player leaves.</p>
+<% if (onlineCamera) { %>  <p>If you turn your camera on, your browser sends its picture to our server during your turn and the camera check. Python finds your hand in it there, and the picture is thrown away. It is never recorded. In a room where the host shows the artist's camera, the other players also see it while you draw; you are told first. MediaPipe, the hand-tracking library, can send Google usage statistics.</p>
+<% } else { %>  <p>Your webcam picture is read by your own computer, and only the position of your fingertip is sent to the game. The exception is a room where the host shows the artist's camera: there, the other players see your picture while you draw. You are told first, and nothing is recorded. MediaPipe, the hand-tracking library, can send Google usage statistics.</p>
+<% } %>  <p>Your nickname and settings are remembered in your own browser.</p>
+  <form method="dialog"><button class="btn small">Got it</button></form>
+</dialog>
+
+<dialog id="dlg-camera" class="card dlg dlg-camera">
+  <h2 class="title ink">Your hand is the controller</h2>
+  <div class="cam-view"><img id="cam-preview" data-mirror alt="Your camera"></div>
+  <p class="strong" id="cam-text" role="status"></p>
+<% if (onlineCamera) { %>  <p class="cam-online">Our server looks at your picture to find your hand, and doesn't keep it.</p>
+<% } %>  <p class="cam-shared" id="cam-shared" hidden>📷 The other players will see your camera while you draw.</p>
+  <code id="cam-command" hidden></code>
+  <ul class="poses">
+    <li data-pose="draw"><b>☝️ One finger</b> Draw</li>
+    <li data-pose="move"><b>✌️ Two fingers</b> Move</li>
+    <li data-pose="erase"><b>🖐️ Open palm</b> Erase</li>
+    <li data-pose="pause"><b>✊ Fist</b> Pause</li>
+  </ul>
+  <form method="dialog" class="dlg-actions">
+    <button class="btn small mint" type="button" id="cam-on">Turn on camera</button>
+    <button class="btn small" type="button" id="cam-again">Restart camera</button>
+    <button class="btn small danger" type="button" id="cam-off">Turn off</button>
+    <button class="btn small">Done</button>
+  </form>
+</dialog>
+
+<dialog id="dlg-notice" class="card dlg" data-keep>
+  <h2 class="title ink">📷 Cameras are shown here</h2>
+  <p>The host turned on <b>Show the artist's camera</b>. If you draw with your camera, <b>everyone in this room sees your live video</b> during your turn.</p>
+  <p>Don't want to be seen? Draw with the mouse or touch instead. Your camera stays off unless you turn it on.</p>
+  <form method="dialog" class="dlg-actions">
+    <button class="btn small danger" type="button" data-leave>Leave room</button>
+    <button class="btn small mint" type="button" id="notice-ok">OK, got it</button>
+  </form>
+</dialog>
+
+<dialog id="dlg-menu" class="card dlg">
+  <h2 class="title ink">Room <span data-code-text></span></h2>
+  <label class="volume">Volume <input type="range" id="volume" min="0" max="100"></label>
+  <form method="dialog" class="dlg-actions">
+    <button class="btn small danger" type="button" data-leave>Leave game</button>
+    <button class="btn small">Back to game</button>
+  </form>
+</dialog>
+
+<dialog id="dlg-player" class="card dlg">
+  <div class="dlg-player"><img width="96" height="96" alt=""><h2 class="title ink"></h2></div>
+  <form method="dialog" class="dlg-actions">
+    <button class="btn small" type="button" id="mute">Mute</button>
+    <button class="btn small danger" type="button" id="kick">Vote kick</button>
+    <button class="btn small">Close</button>
+  </form>
+</dialog>

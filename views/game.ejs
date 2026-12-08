@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#8e24b8">
+  <meta name="description" content="Air Scribble: draw, guess and laugh with your friends. Free, no sign-up.">
+  <title>Air Scribble</title>
+  <link rel="icon" type="image/svg+xml" href="/img/dotty.svg">
+  <link rel="preload" href="/fonts/lilita-one.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/nunito.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="<%= asset('/css/app.css') %>">
+  <script src="/socket.io/socket.io.js" defer></script>
+  <script src="<%= asset('/js/drawing.js') %>" defer></script>
+  <script src="<%= asset('/js/board.js') %>" defer></script>
+  <script src="<%= asset('/js/sound.js') %>" defer></script>
+  <script src="<%= asset('/js/camera.js') %>" defer></script>
+  <script src="<%= asset('/js/app.js') %>" defer></script>
+</head>
+<body data-screen="home" data-code="<%= code %>" data-public="<%= publicUrl %>"<% if (onlineCamera) { %> data-online<% } %>>
+  <main id="stage">
+    <%- include('screens/home') %>
+    <%- include('screens/lobby') %>
+    <%- include('screens/game') %>
+    <%- include('screens/podium') %>
+  </main>
+  <%- include('partials/dialogs') %>
+  <div id="air-cursor" hidden aria-hidden="true"><i></i><span></span></div>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <div id="offline" hidden>Connection lost. Reconnecting…</div>
+</body>
+</html>

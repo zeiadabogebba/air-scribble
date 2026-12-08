@@ -1,0 +1,88 @@
+<section class="screen play" data-for="game" hidden>
+  <header class="card topbar">
+    <div class="top-left">
+      <div class="timer" role="timer"><img src="/img/timer-bells.svg" width="76" height="27" alt=""><b id="clock">0</b></div>
+      <div><p class="display-s" id="round"></p><p class="body-s" id="turn"></p></div>
+    </div>
+    <div class="top-word"><p class="caps" id="word-label"></p><p id="word" dir="auto"></p></div>
+    <div class="top-right">
+      <%- include('../partials/logo', { cls: 'sm' }) %>
+      <button class="tool" type="button" data-dialog="camera" aria-label="Camera" aria-pressed="false"><%- include('../partials/icon', { name: 'hand-ink', size: 28 }) %></button>
+      <button class="tool sound-toggle" type="button" aria-label="Sound" aria-pressed="true"><%- include('../partials/icon', { name: 'sound', size: 28 }) %></button>
+      <button class="tool" type="button" data-dialog="menu" aria-label="Game menu"><%- include('../partials/icon', { name: 'gear', size: 28 }) %></button>
+    </div>
+  </header>
+
+  <aside class="side">
+    <ol class="card players" id="players"></ol>
+    <button class="btn ghost small" type="button" data-invite><%- include('../partials/icon', { name: 'link-white', size: 20 }) %>Invite friends</button>
+  </aside>
+
+  <div class="center">
+    <div class="card canvas-card">
+      <canvas id="canvas" aria-label="The drawing"></canvas>
+      <p class="pill who" id="who"><img alt="" width="24" height="24"><span></span></p>
+      <p class="pill hint" id="hint" hidden></p>
+      <div class="rate" id="rate">
+        <button class="tool" type="button" data-rate="1" aria-label="Like this drawing">👍</button>
+        <button class="tool" type="button" data-rate="-1" aria-label="Dislike this drawing">👎</button>
+      </div>
+      <div class="hand-lost" id="hand-lost" hidden>
+        <div class="card">
+          <img src="/img/dotty.svg" width="98" height="91" alt="">
+          <h2 class="display-m">Where did your hand go?</h2>
+          <p>Raise your hand back into the yellow box.<br>Your drawing is safe, but the timer keeps running.</p>
+        </div>
+      </div>
+      <div class="overlay" id="waiting" hidden>
+        <img id="waiting-face" width="140" height="140" alt="">
+        <p class="display-l yellow" id="waiting-text"></p>
+      </div>
+      <div class="overlay" id="reveal" hidden>
+        <p class="caps">The word was</p>
+        <p class="display-xl yellow" id="reveal-word" dir="auto"></p>
+        <ul class="card gains" id="gains"></ul>
+        <p class="body-l next"><%- include('../partials/icon', { name: 'clock', size: 22 }) %><span id="next"></span></p>
+      </div>
+    </div>
+
+    <div class="card toolbar" id="toolbar" hidden>
+      <div class="colors" role="group" aria-label="Colors">
+        <% ['Ink', 'Red', 'Orange', 'Yellow', 'Green', 'Blue', 'Violet', 'Brown', 'White', 'Pink'].forEach((n, i) => { %><button type="button" data-color="<%= i %>" style="--c:<%= palette[i] %>" aria-label="<%= n %>"></button><% }) %>
+      </div>
+      <hr>
+      <div class="group" role="group" aria-label="Brush size">
+        <button class="tool dot" type="button" data-size="0" aria-label="Small"><i style="--d:.8rem"></i></button>
+        <button class="tool dot" type="button" data-size="1" aria-label="Medium"><i style="--d:1.6rem"></i></button>
+        <button class="tool dot" type="button" data-size="2" aria-label="Large"><i style="--d:2.8rem"></i></button>
+      </div>
+      <hr>
+      <div class="group" role="group" aria-label="Tools">
+        <button class="tool" type="button" data-tool="brush" title="Brush (B)" aria-label="Brush"><%- include('../partials/icon', { name: 'brush', size: 28 }) %></button>
+        <button class="tool" type="button" data-tool="fill" title="Fill (F)" aria-label="Fill"><%- include('../partials/icon', { name: 'fill', size: 28 }) %></button>
+        <button class="tool" type="button" data-tool="eraser" title="Eraser (E)" aria-label="Eraser"><%- include('../partials/icon', { name: 'eraser', size: 28 }) %></button>
+        <button class="tool" type="button" data-op="u" title="Undo (Ctrl+Z)" aria-label="Undo"><%- include('../partials/icon', { name: 'undo', size: 28 }) %></button>
+        <button class="tool" type="button" data-op="r" title="Redo (Ctrl+Y)" aria-label="Redo"><%- include('../partials/icon', { name: 'redo', size: 28 }) %></button>
+        <button class="tool" type="button" data-op="c" title="Clear" aria-label="Clear the canvas"><%- include('../partials/icon', { name: 'trash', size: 28 }) %></button>
+      </div>
+    </div>
+  </div>
+
+  <aside class="card chat">
+    <%- include('../partials/webcam', { id: 'webcam' }) %>
+    <h2 class="chat-head display-s"><%- include('../partials/icon', { name: 'send', size: 20 }) %><span id="chat-title">Chat</span></h2>
+    <div class="messages" role="log" aria-live="polite"></div>
+    <form class="guess-form" id="guess" autocomplete="off">
+      <input id="guess-input" maxlength="100" aria-label="Your guess" dir="auto">
+      <button class="tool mint" type="submit" aria-label="Send"><%- include('../partials/icon', { name: 'send', size: 24 }) %></button>
+    </form>
+  </aside>
+
+  <div class="pick" id="pick" hidden>
+    <img src="/img/dotty.svg" width="196" height="182" alt="">
+    <h2 class="display-l yellow">Your turn to draw!</h2>
+    <p class="body-l">Choose a word. Harder words earn more points.</p>
+    <div class="word-cards" id="word-cards"></div>
+    <p class="pick-tip">Click a card, or press 1, 2 or 3</p>
+  </div>
+</section>

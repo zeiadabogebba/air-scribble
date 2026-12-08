@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Air Scribble</title>
+  <link rel="icon" type="image/svg+xml" href="/img/dotty.svg">
+  <link rel="stylesheet" href="<%= asset('/css/app.css') %>">
+</head>
+<body class="error-page">
+  <img src="/img/dotty.svg" width="252" height="234" alt="">
+  <h1 class="title yellow"><%= statusCode === 404 ? 'Nothing drawn here' : 'Oops!' %></h1>
+  <p><%= message %></p>
+  <a class="btn mint" href="/">Back to the game</a>
+</body>
+</html>
