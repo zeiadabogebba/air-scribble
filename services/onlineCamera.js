@@ -12,7 +12,7 @@ const COUNT = Math.min(8, Number.parseInt(process.env.ONLINE_CAMERAS, 10) || 0);
 const SCRIPT = process.env.ONLINE_CAMERA_SCRIPT || path.join(__dirname, '..', 'camera', 'camera_online.py');
 const LEND_MS = 2000; // without new pictures for this long, someone else may have it
 const STUCK_MS = 15000; // a picture never takes this long
-const START_MS = 60000; // neither does starting
+const START_MS = 300000; // neither does starting, even on a slow free server
 const MAX_WIDTH = 640;
 const MAX_HEIGHT = 480;
 
