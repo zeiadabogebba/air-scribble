@@ -2,29 +2,15 @@
   "name": "air-scribble",
   "version": "1.0.0",
   "private": true,
-  "description": "Air Scribble: the air-drawing party game (MIU HCI, Team 11)",
-  "main": "app.js",
   "scripts": {
     "start": "node app.js",
-    "dev": "nodemon --ignore public --ignore tests app.js",
-    "demo": "node demo.js",
-    "camera": "node camera/helper.js",
-    "test": "node --test tests/*.test.js"
-  },
-  "engines": {
-    "node": ">=20"
+    "dev": "node --watch app.js",
+    "camera": "node camera/helper.js"
   },
   "dependencies": {
-    "compression": "^1.8.2",
-    "dotenv": "^18.0.10",
     "ejs": "^7.0.2",
     "express": "^5.3.0",
-    "express-rate-limit": "^8.7.5",
-    "helmet": "^8.3.0",
     "socket.io": "^4.8.4",
     "socket.io-client": "^4.8.4"
-  },
-  "devDependencies": {
-    "nodemon": "^3.1.14"
   }
 }

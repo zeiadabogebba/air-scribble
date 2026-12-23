@@ -1,7 +1,5 @@
-// For a player on another computer: npm run camera -- http://192.168.1.47:3000 <code from the page>
 const { io } = require('socket.io-client');
 const { startCamera } = require('../services/camera');
-
 const [url, code] = process.argv.slice(2);
 if (!url || !code) {
   console.log('Use: npm run camera -- <website address> <code from the page>');
@@ -11,10 +9,9 @@ if (!url || !code) {
 process.once('SIGINT', () => process.exit());
 const socket = io(url, { reconnection: false });
 let stop = () => {};
-let share = false; // the website asks for the picture only while the others may see it
-socket.on('camera:share', (on) => { share = on; });
+let share = false;
 const quit = (message) => { stop(); console.log(message); setTimeout(() => process.exit(), 300); };
-
+socket.on('camera:share', (on) => { share = on; });
 socket.on('connect_error', () => quit("Can't reach the website. Check the address."));
 socket.on('disconnect', () => quit('Disconnected.'));
 socket.on('connect', () => socket.emit('camera:pair', { code }, (res) => {

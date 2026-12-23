@@ -1,7 +1,0 @@
-node_modules
-.git
-.env
-.impeccable
-**/__pycache__
-*.log
-tests

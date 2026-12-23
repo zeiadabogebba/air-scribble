@@ -1,95 +1,58 @@
-/*
- * The drawing model, shared by the browser and the server.
- * A drawing is a list of operations. Every client applies the same list, so every canvas matches.
- *
- * Operations on the wire:
- *   ['b', color, size, x, y]   begin a stroke
- *   ['p', x, y, x, y, ...]     add points to the open stroke
- *   ['f', color, x, y]         fill an area
- *   ['u'] undo   ['r'] redo   ['c'] clear
- */
-(function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory();
-  else root.Drawing = factory();
-})(typeof self !== 'undefined' ? self : this, () => {
+const Drawing = (() => {
   const WIDTH = 1052;
   const HEIGHT = 728;
   const PALETTE = ['#2b0b4f', '#ff5c5c', '#ff9f43', '#ffd43b', '#3ddc97', '#3da5ff', '#8b5cf6', '#8b5e3c', '#ffffff', '#ff8fc8'];
   const WHITE = 8;
   const SIZES = [6, 16, 34];
-  const MAX_NUMBERS = 40000; // coordinates stored per drawing
+  const MAX_NUMBERS = 40000;
   const MAX_ITEMS = 2000;
-  const MAX_BATCH = 512;
-
   const create = () => ({ done: [], undone: [], open: false, numbers: 0, count: 0 });
-
   const int = (v, max) => Number.isInteger(v) && v >= 0 && v < max;
   const coord = (v) => Number.isInteger(v) && v >= -200 && v <= 1400;
 
   function valid(op) {
-    if (!Array.isArray(op) || !op.length || op.length > MAX_BATCH) return false;
-    switch (op[0]) {
-      case 'b': return op.length === 5 && int(op[1], PALETTE.length) && int(op[2], SIZES.length) && coord(op[3]) && coord(op[4]);
-      case 'p': return op.length >= 3 && op.length % 2 === 1 && op.slice(1).every(coord);
-      case 'f': return op.length === 4 && int(op[1], PALETTE.length) && int(op[2], WIDTH) && int(op[3], HEIGHT);
-      case 'u': case 'r': case 'c': return op.length === 1;
-      default: return false;
-    }
+    if (!Array.isArray(op) || op.length > 512) return false;
+    const [type, ...v] = op;
+    if (type === 'b') return v.length === 4 && int(v[0], PALETTE.length) && int(v[1], SIZES.length) && coord(v[2]) && coord(v[3]);
+    if (type === 'p') return v.length >= 2 && v.length % 2 === 0 && v.every(coord);
+    if (type === 'f') return v.length === 3 && int(v[0], PALETTE.length) && int(v[1], WIDTH) && int(v[2], HEIGHT);
+    return ['u', 'r', 'c'].includes(type) && v.length === 0;
   }
 
-  // Returns true if the operation changed the drawing.
-  function apply(d, op) {
-    const add = (item) => {
-      if (d.count >= MAX_ITEMS) return false;
-      d.count += 1;
-      d.done.push(item);
-      d.undone = [];
+  function apply(d, [type, ...v]) {
+    const last = d.done[d.done.length - 1];
+    if (type === 'p') {
+      if (!d.open || d.numbers + v.length > MAX_NUMBERS) return false;
+      d.numbers += v.length;
+      last.p.push(...v);
       return true;
-    };
-    switch (op[0]) {
-      case 'b':
-        d.open = add({ k: 's', c: op[1], w: op[2], p: [op[3], op[4]] });
-        return d.open;
-      case 'p': {
-        const n = op.length - 1;
-        if (!d.open || d.numbers + n > MAX_NUMBERS) return false;
-        d.numbers += n;
-        const points = d.done[d.done.length - 1].p;
-        for (let i = 1; i < op.length; i += 1) points.push(op[i]);
-        return true;
-      }
-      case 'f':
-        d.open = false;
-        return add({ k: 'f', c: op[1], x: op[2], y: op[3] });
-      case 'c':
-        d.open = false;
-        if (!d.done.length || d.done[d.done.length - 1].k === 'c') return false;
-        return add({ k: 'c' });
-      case 'u':
-        d.open = false;
-        if (!d.done.length) return false;
-        d.undone.push(d.done.pop());
-        return true;
-      case 'r':
-        d.open = false;
-        if (!d.undone.length) return false;
-        d.done.push(d.undone.pop());
-        return true;
-      default: return false;
     }
+    d.open = false;
+    if (type === 'u' || type === 'r') {
+      const [from, to] = type === 'u' ? [d.done, d.undone] : [d.undone, d.done];
+      if (!from.length) return false;
+      to.push(from.pop());
+      return true;
+    }
+    if (d.count >= MAX_ITEMS || (type === 'c' && (!last || last.k === 'c'))) return false;
+    if (type === 'b') d.done.push({ k: 's', c: v[0], w: v[1], p: [v[2], v[3]] });
+    if (type === 'f') d.done.push({ k: 'f', c: v[0], x: v[1], y: v[2] });
+    if (type === 'c') d.done.push({ k: 'c' });
+    d.open = type === 'b';
+    d.count += 1;
+    d.undone = [];
+    return true;
   }
 
-  // Length in pixels of the longest stroke.
   function longestStroke(items) {
-    let best = 0;
-    items.forEach((item) => {
-      if (item.k !== 's') return;
-      let len = 0;
-      for (let i = 2; i < item.p.length; i += 2) len += Math.hypot(item.p[i] - item.p[i - 2], item.p[i + 1] - item.p[i - 1]);
-      best = Math.max(best, len);
-    });
-    return best;
+    const length = ({ p = [] }) => {
+      let sum = 0;
+      for (let i = 2; i < p.length; i += 2) sum += Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]);
+      return sum;
+    };
+    return Math.max(0, ...items.map(length));
   }
 
-  return { WIDTH, HEIGHT, PALETTE, WHITE, SIZES, MAX_BATCH, create, valid, apply, longestStroke };
-});
+  return { WIDTH, HEIGHT, PALETTE, WHITE, SIZES, create, valid, apply, longestStroke };
+})();
+if (typeof module !== 'undefined') module.exports = Drawing;

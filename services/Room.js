@@ -4,54 +4,23 @@ const { chooseThree } = require('./words');
 const { isCorrect, isClose, mask, hintPositions } = require('./guess');
 const Drawing = require('../public/js/drawing');
 
-/*
- * One game room. All the rules live here and nothing here knows about sockets:
- * it talks to players through `send(player, event, data)`.
- *
- *   lobby -> choosing -> drawing -> reveal -> choosing -> ... -> gameover -> lobby
- *
- * A round is over when every player has drawn once.
- */
 class Room {
-  constructor({ code, isPublic = false, language = 'en', send, onEmpty = () => {} }) {
-    this.code = code;
-    this.isPublic = isPublic;
-    this.send = send;
-    this.onEmpty = onEmpty;
-    this.settings = { ...DEFAULT_SETTINGS, language };
-    this.players = []; // in drawing order
-    this.hostId = null;
-    this.phase = 'lobby';
-    this.endsAt = null;
-    this.timer = null;
-    this.hintTimers = [];
+  constructor({ code, isPublic = false, send, onEmpty = () => {} }) {
+    Object.assign(this, { code, isPublic, send, onEmpty, players: [], hostId: null, phase: 'lobby', endsAt: null, timer: null, hintTimers: [] });
+    this.settings = { ...DEFAULT_SETTINGS };
     this.resetGame();
   }
 
   resetGame() {
-    this.round = 0;
-    this.drawn = new Set(); // players who drew this round
-    this.used = new Set(); // words drawn this game
-    this.gallery = [];
-    this.fastest = null;
-    this.longest = null;
-    this.results = null;
-    this.reveal = null;
+    Object.assign(this, { round: 0, drawn: new Set(), used: new Set(), gallery: [], fastest: null, longest: null, results: null });
     this.clearTurn();
     this.players.forEach((p) => { p.score = 0; p.correct = 0; });
   }
 
   clearTurn() {
-    this.drawerId = null;
-    this.choices = null;
-    this.word = null;
-    this.revealed = new Set();
-    this.drawing = Drawing.create();
-    this.ratings = new Map();
+    Object.assign(this, { drawerId: null, choices: null, word: null, reveal: null, revealed: new Set(), drawing: Drawing.create(), ratings: new Map() });
     this.players.forEach((p) => { p.guessed = false; p.gain = 0; });
   }
-
-  // ---- helpers ----
 
   get(id) { return this.players.find((p) => p.id === id); }
   get online() { return this.players.filter((p) => p.connected); }
@@ -82,58 +51,37 @@ class Room {
     this.endsAt = null;
   }
 
-  // May the others see this player's webcam right now?
   showsCamera(player) {
-    return this.settings.showCamera && Boolean(player.cameraOk) && this.phase === 'drawing' && this.drawerId === player.id;
+    return this.settings.showCamera && player.cameraOk && this.phase === 'drawing' && this.drawerId === player.id;
   }
 
-  acceptCamera(player) {
-    player.cameraOk = true;
-    this.sync();
-  }
-
-  // ---- what each player sees ----
+  acceptCamera(player) { player.cameraOk = true; this.sync(); }
 
   stateFor(me) {
-    const drawer = this.drawer;
-    const knowsWord = this.phase === 'reveal' || me.id === this.drawerId || me.guessed;
+    const { code, isPublic, phase, hostId, settings, round, drawerId, word } = this;
+    const knowsWord = phase === 'reveal' || me.id === drawerId || me.guessed;
     return {
-      code: this.code,
-      isPublic: this.isPublic,
-      phase: this.phase,
+      code, isPublic, phase, hostId, settings, round, drawerId,
       you: me.id,
-      hostId: this.hostId,
       maxPlayers: LIMITS.maxPlayers,
-      cameraOk: Boolean(me.cameraOk),
-      settings: this.settings,
-      round: this.round,
-      drawerId: this.drawerId,
-      msLeft: this.endsAt ? Math.max(0, this.endsAt - Date.now()) : null,
-      players: this.players.map((p) => ({
-        id: p.id,
-        name: p.name,
-        face: p.face,
-        score: p.score,
-        rank: 1 + this.players.filter((o) => o.score > p.score).length,
-        guessed: p.guessed,
-        connected: p.connected,
-        // Why the artist's camera is or isn't showing. Nobody's business in a room that hides cameras.
-        ...(this.settings.showCamera && { cameraOn: Boolean(p.cameraSocket) && p.cameraSocket === p.socketId, cameraOk: Boolean(p.cameraOk) }),
+      cameraOk: me.cameraOk,
+      msLeft: this.endsAt && Math.max(0, this.endsAt - Date.now()),
+      players: this.players.map(({ id, name, face, score, guessed, connected, cameraOn, cameraOk }) => ({
+        id, name, face, score, guessed, connected,
+        rank: 1 + this.players.filter((o) => o.score > score).length,
+        ...(settings.showCamera && { cameraOn, cameraOk }),
       })),
-      word: this.word && knowsWord ? this.word.word : null,
-      mask: this.word ? mask(this.word.word, this.revealed) : null,
+      word: word && knowsWord ? word.word : null,
+      mask: word && mask(word.word, this.revealed),
       hintsShown: this.revealed.size,
-      choices: this.phase === 'choosing' && me === drawer ? this.choices : null,
-      likes: this.likes(),
+      choices: phase === 'choosing' && me.id === drawerId ? this.choices : null,
       myRating: this.ratings.get(me.id) || 0,
-      reveal: this.phase === 'reveal' ? this.reveal : null,
-      results: this.phase === 'gameover' ? this.results : null,
+      reveal: phase === 'reveal' ? this.reveal : null,
+      results: phase === 'gameover' ? this.results : null,
     };
   }
 
   sync() { this.players.forEach((p) => { if (p.connected) this.send(p, 'state', this.stateFor(p)); }); }
-
-  // ---- joining and leaving ----
 
   join({ name, face }) {
     const base = name;
@@ -143,21 +91,16 @@ class Room {
       token: crypto.randomBytes(18).toString('hex'),
       name,
       face: FACES.includes(face) ? face : FACES[0],
-      score: 0,
-      gain: 0,
-      correct: 0,
-      guessed: false,
-      connected: true,
-      socketId: null,
-      dropTimer: null,
-      votes: new Set(), // who voted to kick them
+      score: 0, gain: 0, correct: 0, guessed: false,
+      connected: true, socketId: null, dropTimer: null,
+      cameraOn: false, cameraOk: false,
+      votes: new Set(),
     };
     this.players.push(player);
     if (!this.hostId) this.hostId = player.id;
     return player;
   }
 
-  // Called once the player's socket is attached.
   welcome(player, isNew) {
     clearTimeout(player.dropTimer);
     player.connected = true;
@@ -170,7 +113,6 @@ class Room {
   disconnect(player) {
     if (!player.connected) return;
     player.connected = false;
-    clearTimeout(player.dropTimer);
     player.dropTimer = setTimeout(() => this.remove(player), TIMING.reconnectGrace);
     this.checkAllGuessed();
     this.sync();
@@ -208,14 +150,11 @@ class Room {
     this.sync();
   }
 
-  // ---- lobby ----
-
   updateSettings(player, patch) {
     if (player.id !== this.hostId || this.isPublic || this.phase !== 'lobby') return;
     Object.keys(OPTIONS).forEach((key) => { if (OPTIONS[key].includes(patch[key])) this.settings[key] = patch[key]; });
     if (typeof patch.showCamera === 'boolean' && patch.showCamera !== this.settings.showCamera) {
       this.settings.showCamera = patch.showCamera;
-      // Everyone else has to agree (again) before their own camera can be shown.
       this.players.forEach((p) => { p.cameraOk = p === player; });
     }
     this.sync();
@@ -227,7 +166,6 @@ class Room {
     else if (!this.timer) this.setPhase('lobby', TIMING.publicStart, () => this.start());
   }
 
-  // Returns an error message when the game can't start.
   hostStart(player) {
     if (player.id !== this.hostId || this.isPublic) return 'Only the host can start the game.';
     if (this.playing) return 'The game is already running.';
@@ -255,26 +193,21 @@ class Room {
     this.sync();
   }
 
-  // ---- turns ----
-
   nextInLine() {
-    const now = this.online.find((p) => !this.drawn.has(p.id));
-    if (now) return { player: now, newRound: false };
-    if (this.round >= this.settings.rounds || !this.online.length) return null;
-    return { player: this.online[0], newRound: true };
+    const waiting = this.online.find((p) => !this.drawn.has(p.id));
+    return waiting || (this.round < this.settings.rounds && this.online[0]) || null;
   }
 
   nextTurn() {
     const next = this.nextInLine();
     this.clearTurn();
-    this.reveal = null;
     if (!next) { this.gameOver(); return; }
-    if (next.newRound) { this.round += 1; this.drawn.clear(); }
-    this.drawerId = next.player.id;
-    this.drawn.add(next.player.id);
+    if (this.drawn.has(next.id)) { this.round += 1; this.drawn.clear(); }
+    this.drawerId = next.id;
+    this.drawn.add(next.id);
     this.choices = chooseThree(this.settings, this.used);
     this.broadcast('draw:sync', []);
-    this.say('system', next.player.name, 'is choosing a word.');
+    this.say('system', next.name, 'is choosing a word.');
     this.setPhase('choosing', this.settings.pickTime * 1000, () => this.beginDrawing(Math.floor(Math.random() * 3)));
     this.sync();
   }
@@ -299,7 +232,6 @@ class Room {
   draw(player, op) {
     if (this.phase !== 'drawing' || player.id !== this.drawerId || !Drawing.valid(op)) return;
     if (Drawing.apply(this.drawing, op)) this.broadcast('draw', op, (p) => p !== player);
-    // Refused (drawing too big): put the artist's canvas back to what everyone else sees.
     else if (['b', 'f'].includes(op[0])) this.send(player, 'draw:sync', this.drawing.done);
   }
 
@@ -310,12 +242,9 @@ class Room {
     this.sync();
   }
 
-  // ---- chat and guessing ----
-
   chat(player, text) {
     if (player.id === this.drawerId && ['choosing', 'drawing'].includes(this.phase)) return;
     if (this.phase !== 'drawing') { this.say('guess', player.name, text); return; }
-    // Players who already know the word only talk to each other.
     if (player.guessed) {
       this.say('inside', player.name, text, (p) => p.guessed || p.id === this.drawerId);
     } else if (isCorrect(text, this.word.word)) {
@@ -329,12 +258,11 @@ class Room {
   guessedRight(player) {
     const total = this.settings.drawTime * 1000;
     const left = Math.max(0, this.endsAt - Date.now());
-    const taken = total - left;
     player.guessed = true;
     player.correct += 1;
     player.gain = this.word.points + Math.round((SPEED_BONUS * left) / total);
     player.score += player.gain;
-    if (!this.fastest || taken < this.fastest.ms) this.fastest = { name: player.name, ms: taken };
+    if (!this.fastest || total - left < this.fastest.ms) this.fastest = { name: player.name, ms: total - left };
     this.say('correct', player.name, 'guessed the word!');
     this.checkAllGuessed();
     this.sync();
@@ -346,12 +274,8 @@ class Room {
     if (guessers.length && guessers.every((p) => p.guessed)) this.endTurn('all');
   }
 
-  // ---- end of a turn ----
-
-  // reason: 'time' | 'all' | 'left'. `artist` is passed when the drawer has already been removed.
   endTurn(reason, artist = this.drawer) {
     const guessers = this.players.filter((p) => p.id !== artist.id);
-    // The artist earns the average of what the guessers earned, so a clear drawing pays off.
     if (this.players.includes(artist) && guessers.length) {
       artist.gain = Math.round(guessers.reduce((sum, p) => sum + p.gain, 0) / guessers.length);
       artist.score += artist.gain;
@@ -360,16 +284,14 @@ class Room {
     const length = Drawing.longestStroke(items);
     if (length && (!this.longest || length > this.longest.px)) this.longest = { name: artist.name, px: length };
     if (items.length) this.gallery.push({ word: this.word.word, by: artist.name, likes: this.likes(), items });
-
     const next = this.nextInLine();
     this.reveal = {
       word: this.word.word,
       reason,
       artistId: artist.id,
-      artistName: artist.name,
-      nextId: next ? next.player.id : null,
-      nextName: next ? next.player.name : null,
-      gains: this.players.map((p) => ({ id: p.id, name: p.name, face: p.face, gain: p.gain })).sort((a, b) => b.gain - a.gain),
+      nextId: next && next.id,
+      nextName: next && next.name,
+      gains: this.players.map(({ id, name, face, gain }) => ({ id, name, face, gain })).sort((a, b) => b.gain - a.gain),
     };
     this.say('system', reason === 'time' ? "Time's up!" : 'Turn over!', `The word was ${this.word.word}`);
     this.setPhase('reveal', TIMING.reveal, () => this.nextTurn());
@@ -378,20 +300,16 @@ class Room {
 
   gameOver() {
     const sharpest = [...this.players].sort((a, b) => b.correct - a.correct)[0];
-    const best = [...this.gallery].sort((a, b) => b.likes - a.likes)[0];
     this.results = {
-      best: best || null,
+      best: [...this.gallery].sort((a, b) => b.likes - a.likes)[0],
       fastest: this.fastest,
       longest: this.longest,
-      sharpest: sharpest && sharpest.correct ? { name: sharpest.name, count: sharpest.correct } : null,
+      sharpest: sharpest.correct ? { name: sharpest.name, count: sharpest.correct } : null,
     };
     this.setPhase('gameover', this.isPublic ? TIMING.publicRestart : 0, () => this.start());
     this.sync();
   }
 
-  // ---- kicking ----
-
-  // The host of a private room kicks at once; anyone else starts a vote.
   kick(player, targetId) {
     const target = this.get(targetId);
     if (!target || target === player) return;
